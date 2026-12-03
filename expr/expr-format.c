@@ -1623,6 +1623,46 @@ reflag:\
 #define argback(N) index-=(size_t)(N);debug("arg index back to %zd",index)
 #define goto_argfail {debug("arg failed");wf_return(SSIZE_MIN+3);}
 #define goto_argfail1(e) {debug("arg failed");wf_return(e);}
+#define type2wid_k(dest,type) \
+	switch(type){\
+		case EXPR_FLAGTYPE_ADDR:\
+			dest=(uint8_t)sizeof(void *);\
+			break;\
+		case EXPR_FLAGTYPE_SSIZE:\
+			dest=(uint8_t)sizeof(ssize_t);\
+			break;\
+		case EXPR_FLAGTYPE_SIZE:\
+			dest=(uint8_t)sizeof(size_t);\
+			break;\
+		case EXPR_FLAGTYPE_DOUBLE:\
+			dest=(uint8_t)sizeof(double);\
+			break;\
+		default:\
+			dest=(uint8_t)sizeof(expr_t);\
+			break;\
+	}
+#if !EXPR_BIG_ENDIAN
+#define bit_copy_k(_d,_s,_bit) memcpy(_d,_s,_bit)
+#else
+#define bit_copy_k(_d,_s,_bit) memcpy((_d)+((uint8_t)sizeof(expr_ut)-(_bit)),_s,_bit);
+#endif
+#define argt_addr(type) \
+	if(unlikely(flag->argsize>sizeof(union expr_argf)))\
+		goto_argfail;\
+	r1=(uint8_t)flag->argsize;\
+	if(!r1){\
+		type2wid_k(r1,type);\
+	}\
+	flag->argsize=(uint8_t)sizeof(void *);\
+	mask=(EXPR_UMAX>>((int)sizeof(expr_ut)*8-(int)r1*8));\
+	bit_copy_k(&val,__arg->addr,r1);\
+	if(r1<(uint8_t)sizeof(expr_ut)){\
+		if(type==EXPR_FLAGTYPE_SIGNED&&\
+		((val)&((expr_ut)0x80u<<((r1-1)*8))))\
+			val=(((expr_ut)-1)&~mask)|(val&mask);\
+		else\
+			val&=mask;\
+	}
 #define argt(_type) ({\
 	register const union expr_argf *__arg;\
 	if(next_saved){\
@@ -1636,7 +1676,7 @@ reflag:\
 			goto_argfail;\
 		}\
 	}\
-	flag->addr?__arg->aaddr:__arg;\
+	flag->addr?({argt_addr(_type);(const union expr_argf *)&val;}):__arg;\
 })
 #define arg1 argt(EXPR_FLAGTYPE_ADDR)
 #define get_next_arg64(dest,dtype,_after,_type,_field,_afield) \
@@ -1724,7 +1764,7 @@ current_get:
 				arg_cur=arg1;\
 				argnext1;\
 				if(flag->digit_set){\
-					if(!(*arg_cur->uiaddr+=flag->digit))\
+					if(!(*arg_cur->uiaddr+=(expr_ut)flag->digit))\
 						break;\
 				}else {\
 					if(!*arg_cur->uiaddr)\
@@ -1791,7 +1831,7 @@ current_get:
 		//	break;
 		case EXPR_FMTC_SETARR:
 			arrwid=1;
-			loop=flag_width(flag,0);
+			loop=flag_width(flag,1);
 			break;
 		case EXPR_FMTC_EXITIF:
 			if(flag->plus){
@@ -1975,30 +2015,6 @@ current_get:
 		}\
 		argnext1;\
 	}
-#define type2wid_k(dest,type) \
-	switch(type){\
-		case EXPR_FLAGTYPE_ADDR:\
-			dest=(uint8_t)sizeof(void *);\
-			break;\
-		/*case EXPR_FLAGTYPE_SSIZE:\
-			dest=(uint8_t)sizeof(ssize_t);\
-			break;\
-		case EXPR_FLAGTYPE_SIZE:\
-			dest=(uint8_t)sizeof(size_t);\
-			break;\
-			FLAGTYPE_[S]SIZE will not appear here*/\
-		case EXPR_FLAGTYPE_DOUBLE:\
-			dest=(uint8_t)sizeof(double);\
-			break;\
-		default:\
-			dest=(uint8_t)sizeof(expr_t);\
-			break;\
-	}
-#if !EXPR_BIG_ENDIAN
-#define bit_copy_k(_d,_s,_bit) memcpy(_d,_s,_bit)
-#else
-#define bit_copy_k(_d,_s,_bit) memcpy((_d)+((uint8_t)sizeof(expr_ut)-(_bit)),_s,_bit);
-#endif
 #define arrcase_k(type) \
 	arrwid=(uint8_t)flag->argsize;\
 	if(unlikely(arrwid>sizeof(union expr_argf)))\
@@ -2009,12 +2025,13 @@ current_get:
 	flag->argsize=(uint8_t)sizeof(void *);\
 	aps=arg1->upint;\
 	mask=(EXPR_UMAX>>((int)sizeof(expr_ut)*8-(int)arrwid*8));\
+	r1=(uint8_t)(arrwid*8-1);\
 	argnext1;\
 	if(loop)for(;;){\
 		bit_copy_k(&val,(const void *)aps,arrwid);\
 		if(arrwid<(uint8_t)sizeof(expr_ut)){\
 			if(type==EXPR_FLAGTYPE_SIGNED&&\
-			(val&((expr_ut)0x80u<<((arrwid-1)*8))))\
+			((val>>r1)&(expr_ut)1))\
 				val=(((expr_ut)-1)&~mask)|(val&mask);\
 			else\
 				val&=mask;\
@@ -2712,7 +2729,7 @@ void expr_ifree_r(struct expr_finst *restrict fip,const struct expr_memtool *res
 			goto_argfail;\
 		}\
 	}\
-	flag->addr?__arg->aaddr:__arg;\
+	flag->addr?({argt_addr(_type);(const union expr_argf *)&val;}):__arg;\
 })
 #define arg1 argt(EXPR_FLAGTYPE_ADDR)
 #define wdasync(field,dtype,type,ufield,uafield) switch(fip->read_##field){\
@@ -2780,7 +2797,7 @@ ssize_t expr_vwritei_r(expr_writer_t writer,intptr_t fd,const struct expr_finst 
 	size_t delimsz;
 	struct expr_writeflag flag[1];
 	expr_ut val;
-	uint8_t type,arrwid,forward;
+	uint8_t type,arrwid,forward,r1;
 	ret=0;
 	loop=0;
 	index=0;
@@ -2875,7 +2892,7 @@ continue_keepfmt:
 				//	break;
 				case EXPR_FMTC_SETARR:
 					arrwid=1;
-					loop=flag_width(flag,0);
+					loop=flag_width(flag,1);
 					break;
 				case EXPR_FMTC_JUMP:
 					nojump_if_zero_k(flag->eq);

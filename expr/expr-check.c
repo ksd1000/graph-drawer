@@ -293,6 +293,8 @@ static void checkfmts(void){
 	checkfmt2("|1477","%7L%,:id|%:id",-300,300,593,710,801,1192,1336,1477,1603);
 	checkfmt2("{}","{%4k%1T,%,:id}",(int []){1,2,3,1});
 	checkfmt2("987654321|","%{%&d%-r%=-1.-1}|",(expr_ut []){9});
+	checkfmt2("-1","%&:2d",(expr_ut []){65535});
+	checkfmt2("44","%&:1u",(expr_ut []){300});
 	printf("fotmat check ok\n");
 }
 static int keyword_diff(const char *str,size_t len,const struct expr_builtin_keyword *restrict s){

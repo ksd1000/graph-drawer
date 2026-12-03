@@ -2086,7 +2086,9 @@ use_byte:
 				dim=(size_t)(un.vv1-sym.vv);
 				un.v=consteval(sym.vv[0],strlenv(sym.vv[0]),asym,asymlen,ep->sset,ep);
 				cknp(ep,un.v>=EXPR_ZERO&&un.v<=EXPR_IMAXO,goto c_fail);
-				sv.i=(size_t)(ssize_t)un.v;
+				if(!(un.v>=EXPR_ONE))
+					un.v=EXPR_ONE;
+				sv.i=(size_t)un.v;
 				if(unlikely(ep->error))
 					goto c_fail;
 				v0=expr_newvar(ep);
@@ -2101,23 +2103,21 @@ use_byte:
 				if(--dim){
 					if(dim>sv.i)
 						dim=sv.i;
-					if(dim){
-						do {
-							sv.v=consteval(sym.vv[dim],strlenv(sym.vv[dim]),asym,asymlen,ep->sset,ep);
-							--dim;
-							if(unlikely(ep->error))
-								goto c_fail;
-							switch(type){
-								case sizeof(expr_t):
-									un.daddr[dim]=sv.v;
-									break;
-								case 1:
-									un.baddr[dim]=(int8_t)sv.v;
-									break;
-								default:
-									break;
-							}
-						}while(dim);
+					while(dim){
+						sv.v=consteval(sym.vv[dim],strlenv(sym.vv[dim]),asym,asymlen,ep->sset,ep);
+						--dim;
+						if(unlikely(ep->error))
+							goto c_fail;
+						switch(type){
+							case sizeof(expr_t):
+								un.daddr[dim]=sv.v;
+								break;
+							case 1:
+								un.baddr[dim]=(int8_t)sv.v;
+								break;
+							default:
+								break;
+						}
 					}
 				}
 				vfree2(sym.vv);

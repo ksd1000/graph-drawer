@@ -848,7 +848,8 @@ static ssize_t converter_hb(expr_writer_t writer,intptr_t fd,const union expr_ar
 	uint8_t data;
 	uint8_t fminus=(uint8_t)!!(flag->minus),
 	    fsharp=(uint8_t)!!(flag->sharp),
-	    fplus=!!(uint8_t)(flag->plus);
+	    fplus=!!(uint8_t)(flag->plus),
+	    fpos=!!(uint8_t)(flag->plus||flag->space);
 	const char *conv_str=flag->cap?conv_btoX:conv_btox;
 	uint8_t fsuffix;
 	uint8_t newline[3];
@@ -868,7 +869,7 @@ static ssize_t converter_hb(expr_writer_t writer,intptr_t fd,const union expr_ar
 		fsuffix=(uint8_t)(p-newline);
 	}else{
 		ext=(ssize_t)flag_width(flag,0)-(fsharp?4:2)*(ssize_t)len;
-		if(fplus&&len>1)
+		if(fpos&&len>1)
 			ext-=(ssize_t)(len-1);
 		if(!fminus&&ext>0){
 			c_trywriteext((flag->zero)?'0':' ',ext);
@@ -886,8 +887,8 @@ static ssize_t converter_hb(expr_writer_t writer,intptr_t fd,const union expr_ar
 			}
 			*(p++)=(uint8_t)conv_str[data>>4];
 			*(p++)=(uint8_t)conv_str[data&15];
-			if(fplus&&likely(len>1))
-				*(p++)=',';
+			if(fpos&&likely(len>1))
+				*(p++)=fplus?',':' ';
 			if(unlikely(!--len))
 				break;
 			if(unlikely(p>=endp)){
@@ -917,7 +918,7 @@ ssize_t expr_converter_h(expr_writer_t writer,intptr_t fd,const union expr_argf 
 		r=2;
 		if(flag->sharp)
 			r+=2;
-		if(flag->plus)
+		if(flag->plus||flag->space)
 			++r;
 		if(flag->width_set&&flag->width){
 			if(unlikely(mulo3(flag->width,(size_t)r,(size_t *)&r)))

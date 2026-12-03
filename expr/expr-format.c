@@ -1646,7 +1646,7 @@ reflag:\
 #else
 #define bit_copy_k(_d,_s,_bit) memcpy((_d)+((uint8_t)sizeof(expr_ut)-(_bit)),_s,_bit);
 #endif
-#define argt_addr(type) \
+#define argt_addr_k(type) \
 	if(unlikely(flag->argsize>sizeof(union expr_argf)))\
 		goto_argfail;\
 	r1=(uint8_t)flag->argsize;\
@@ -1676,7 +1676,7 @@ reflag:\
 			goto_argfail;\
 		}\
 	}\
-	flag->addr?({argt_addr(_type);(const union expr_argf *)&val;}):__arg;\
+	flag->addr?({argt_addr_k(_type);(const union expr_argf *)&val;}):__arg;\
 })
 #define arg1 argt(EXPR_FLAGTYPE_ADDR)
 #define get_next_arg64(dest,dtype,_after,_type,_field,_afield) \
@@ -2729,7 +2729,7 @@ void expr_ifree_r(struct expr_finst *restrict fip,const struct expr_memtool *res
 			goto_argfail;\
 		}\
 	}\
-	flag->addr?({argt_addr(_type);(const union expr_argf *)&val;}):__arg;\
+	flag->addr?({argt_addr_k(_type);(const union expr_argf *)&val;}):__arg;\
 })
 #define arg1 argt(EXPR_FLAGTYPE_ADDR)
 #define wdasync(field,dtype,type,ufield,uafield) switch(fip->read_##field){\
